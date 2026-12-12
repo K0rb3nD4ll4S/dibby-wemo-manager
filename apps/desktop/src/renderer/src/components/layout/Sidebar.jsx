@@ -126,6 +126,18 @@ export default function Sidebar({ onOpenSettings }) {
   const [manualHost, setManualHost]   = useState('');
   const [manualPort, setManualPort]   = useState('49153');
 
+  const allOff = async () => {
+    const devs = useDeviceStore.getState().devices;
+    if (!devs.length) { addToast('No devices to turn off', 'warn'); return; }
+    const { updateDevice } = useDeviceStore.getState();
+    let ok = 0, fail = 0;
+    await Promise.all(devs.map(async (d) => {
+      try { await window.wemoAPI.setDeviceState({ host: d.host, port: d.port, on: false }); updateDevice(d.udn, { on: false }); ok++; }
+      catch { fail++; }
+    }));
+    addToast(`All Off — ${ok} off${fail ? `, ${fail} failed` : ''}`, fail ? 'warn' : 'success');
+  };
+
   // Sort devices by custom order
   const sortedDevices = [...devices].sort((a, b) => {
     const ia = deviceOrder.indexOf(a.udn);
@@ -220,6 +232,16 @@ export default function Sidebar({ onOpenSettings }) {
             ⚙️
           </button>
         </div>
+        {devices.length > 0 && (
+          <button
+            className="btn btn-secondary btn-sm"
+            style={{ width: '100%', marginTop: 6 }}
+            title="Turn every device off"
+            onClick={allOff}
+          >
+            ⏻ All Off
+          </button>
+        )}
 
         {/* Scheduler section */}
         <div style={{ marginTop: 8 }}>

@@ -31,6 +31,10 @@ Settings → **Backup & Restore** exports your devices, groups, device order, DW
 settings and location to a JSON file, and imports one back. Import **merges** by default (devices
 by UDN, rules by id) rather than overwriting.
 
+### Add: All Off
+
+A one-tap **All Off** button in the sidebar turns every device off at once.
+
 ---
 
 ## [2.1.0] — 2026-12-12
