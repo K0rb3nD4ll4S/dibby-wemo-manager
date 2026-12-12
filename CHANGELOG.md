@@ -4,6 +4,24 @@ All notable changes to Dibby Wemo Manager are documented here.
 
 ---
 
+## [Unreleased]
+
+### Add: Energy usage alerts (Insight)
+
+A new **Energy Alert** DWM rule type for Insight plugs. The scheduler polls the plug's live power
+and fires once, on the rising edge, when a condition becomes true:
+
+- **Power above / below a watt threshold** (below only while the plug is on — catches "appliance
+  finished / dropped to standby").
+- **On for at least N minutes** of continuous on-time (catches something left running).
+
+Each alert can **notify only** or **notify and turn the plug off**. Evaluation lives in a shared,
+unit-tested `energy-alerts.js` used by both the in-process scheduler and the standalone service, so
+the two never drift. Alerts surface as in-app notifications when the app/scheduler is running and are
+always written to the scheduler log.
+
+---
+
 ## [2.1.0] — 2026-12-12
 
 ### Add: Insight energy monitoring

@@ -9,7 +9,7 @@ import useDeviceStore   from '../../store/devices';
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const DAY_SHORT  = { 1:'Mon', 2:'Tue', 3:'Wed', 4:'Thu', 5:'Fri', 6:'Sat', 7:'Sun' };
-const RULE_ICONS = { Schedule: '📅', Away: '🏠', Countdown: '⏱', AlwaysOn: '🔒', Trigger: '⚡', 'Long Press': '👆' };
+const RULE_ICONS = { Schedule: '📅', Away: '🏠', Countdown: '⏱', AlwaysOn: '🔒', Trigger: '⚡', EnergyAlert: '📊', 'Long Press': '👆' };
 const ACTION_LABEL = { 1: '→ ON', 0: '→ OFF', 2: '↔ Toggle', '-1': '' };
 
 function actionLabel(val) {
@@ -29,6 +29,12 @@ function secsToHHMM(secs) {
 function ruleSummary(rule) {
   const days = (rule.days ?? []).map((d) => DAY_SHORT[d]).join(' ') || '—';
   if (rule.type === 'AlwaysOn') return 'Enforced ON every 10 s';
+  if (rule.type === 'EnergyAlert') {
+    const act = rule.thenAction === 'notify_off' ? ' → notify + OFF' : ' → notify';
+    if (rule.condition === 'on_for') return `On for ≥ ${rule.onForMinutes}m${act}`;
+    const dir = rule.condition === 'power_below' ? 'below' : 'above';
+    return `Power ${dir} ${rule.thresholdW} W${act}`;
+  }
   if (rule.type === 'Trigger') {
     const src    = rule.triggerDevice?.name || rule.triggerDevice?.host || '?';
     const when   = rule.triggerEvent === 'on' ? 'ON' : rule.triggerEvent === 'off' ? 'OFF' : 'ON/OFF';
@@ -65,7 +71,7 @@ function RuleRow({ rule, onEdit, onDelete, onToggle, onTest }) {
   const [toggling, setToggling] = useState(false);
   const [testing,  setTesting]  = useState(false);
   const icon      = RULE_ICONS[rule.type] || '📅';
-  const badgeType = rule.type === 'Away' ? 'away' : rule.type === 'AlwaysOn' ? 'alwayson' : rule.type === 'Trigger' ? 'trigger' : 'schedule';
+  const badgeType = rule.type === 'Away' ? 'away' : rule.type === 'AlwaysOn' ? 'alwayson' : rule.type === 'Trigger' ? 'trigger' : rule.type === 'EnergyAlert' ? 'trigger' : 'schedule';
 
   return (
     <div className={`rule-card${rule.enabled ? '' : ' disabled'}`}>

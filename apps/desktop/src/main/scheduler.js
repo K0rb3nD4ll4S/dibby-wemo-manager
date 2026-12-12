@@ -18,6 +18,7 @@
 
 const wemo      = require('./wemo');
 const store     = require('./store');
+const energyAlerts = require('./energy-alerts');
 const { sunTimes: calcSunTimes } = require('./core/sun');
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -64,6 +65,7 @@ class LocalScheduler {
     this._triggerStates   = new Map();   // 'host:port' → last known boolean state (for Trigger rules)
     this._countdownStates = new Map();   // 'host:port' → last known boolean state (for Countdown rules)
     this._countdownTimers = new Map();   // 'deviceKey-ruleId' → {timer, wantOn}
+    this._energyAlertStates = new Map(); // 'deviceKey-ruleId' → last alerting boolean (EnergyAlert rules)
     this._healthTimer     = null;
     this._startedAt     = null;
   }
@@ -156,8 +158,8 @@ class LocalScheduler {
     for (const rule of rules) {
       if (!rule.enabled) continue;
 
-      // ── AlwaysOn / Trigger — handled entirely by the health-monitor poll ──
-      if (rule.type === 'AlwaysOn' || rule.type === 'Trigger') continue;
+      // ── AlwaysOn / Trigger / EnergyAlert — handled entirely by the health-monitor poll ──
+      if (rule.type === 'AlwaysOn' || rule.type === 'Trigger' || rule.type === 'EnergyAlert') continue;
 
       // ── Away Mode — handled by the randomisation loop, not pre-computed entries ──
       if (rule.type === 'Away') {
@@ -441,6 +443,7 @@ class LocalScheduler {
     const alwaysOnSet    = new Set(); // keys with an active AlwaysOn rule
     const triggerSrcSet  = new Set(); // keys that are trigger source devices
     const countdownDevMap = new Map(); // deviceKey → [{rule, td}]
+    const energyAlertDevMap = new Map(); // deviceKey → [{rule, td}]
 
     const addDev = (td) => {
       if (!td?.host || !td?.port) return;
@@ -465,6 +468,10 @@ class LocalScheduler {
         if (rule.type === 'Countdown') {
           if (!countdownDevMap.has(k)) countdownDevMap.set(k, []);
           countdownDevMap.get(k).push({ rule, td });
+        }
+        if (rule.type === 'EnergyAlert') {
+          if (!energyAlertDevMap.has(k)) energyAlertDevMap.set(k, []);
+          energyAlertDevMap.get(k).push({ rule, td });
         }
       }
     }
@@ -575,6 +582,31 @@ class LocalScheduler {
               }
             }, durationMs);
             this._countdownTimers.set(timerKey, { timer, wantOn });
+          }
+        }
+
+        // ── EnergyAlert — read the Insight plug's power and fire on rising edge ──
+        if (energyAlertDevMap.has(key)) {
+          let reading = null;
+          try { reading = await wemo.getInsightParams(dev.host, dev.port); } catch { /* not an Insight / unreachable */ }
+          if (reading) {
+            for (const { rule, td } of energyAlertDevMap.get(key)) {
+              const stateKey = `${key}-${rule.id}`;
+              const prev = this._energyAlertStates.get(stateKey) || false;
+              const res = energyAlerts.evaluate({ ...rule, targetName: td.name ?? dev.name }, reading, prev);
+              this._energyAlertStates.set(stateKey, res.alerting);
+              if (res.fire) {
+                this._onFire?.({ success: true, msg: `⚡ ${res.message}`, entry: { action: res.turnOff ? 0 : undefined } });
+                if (res.turnOff) {
+                  try {
+                    await wemo.setBinaryState(dev.host, dev.port, false);
+                    this._onFire?.({ success: true, msg: `⚡ "${rule.name}" turned ${dev.name} OFF ✓` });
+                  } catch (e2) {
+                    this._onFire?.({ success: false, msg: `⚡ "${rule.name}" turn-OFF failed: ${e2.message}` });
+                  }
+                }
+              }
+            }
           }
         }
 

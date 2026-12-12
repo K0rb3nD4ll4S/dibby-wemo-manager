@@ -3,6 +3,7 @@ import Modal from '../shared/Modal';
 import ScheduleEditor  from './editors/ScheduleEditor';
 import CountdownEditor from './editors/CountdownEditor';
 import AwayModeEditor  from './editors/AwayModeEditor';
+import EnergyAlertEditor from './editors/EnergyAlertEditor';
 import useDeviceStore   from '../../store/devices';
 import useSettingsStore from '../../store/settings';
 
@@ -12,6 +13,7 @@ const RULE_TYPES = [
   { value: 'Away',      label: '🏠 Away Mode',   desc: 'Random on/off to simulate occupancy' },
   { value: 'AlwaysOn',  label: '🔒 Always On',  desc: 'Keep device on — re-enables if turned off' },
   { value: 'Trigger',   label: '⚡ Trigger',     desc: 'If a device changes state, act on another' },
+  { value: 'EnergyAlert', label: '📊 Energy Alert', desc: 'Alert on an Insight plug’s power use' },
 ];
 
 // ── Day name ↔ number conversion ─────────────────────────────────────────────
@@ -91,6 +93,11 @@ function dwmRuleToForm(rule, defaultDeviceUdn) {
     triggerEvent:    rule.triggerEvent ?? 'any',
     triggerAction:   rule.action ?? 'on',
     actionDeviceIds: (rule.actionDevices ?? []).map((d) => d.udn).filter(Boolean),
+    // EnergyAlert-specific
+    condition:    rule.condition    ?? 'power_above',
+    thresholdW:   rule.thresholdW   ?? 1000,
+    onForMinutes: rule.onForMinutes ?? 60,
+    thenAction:   rule.thenAction   ?? 'notify',
   };
 }
 
@@ -328,6 +335,8 @@ export default function RuleEditor({ rule, device, isDwm = false, onSave, onClos
           targetDeviceIds: [],
           // Trigger-specific defaults
           triggerDeviceId: '', triggerEvent: 'any', triggerAction: 'on', actionDeviceIds: [],
+          // EnergyAlert defaults
+          condition: 'power_above', thresholdW: 1000, onForMinutes: 60, thenAction: 'notify',
         })
       : wemoRuleToForm(rule, device?.udn)
   );
@@ -355,7 +364,12 @@ export default function RuleEditor({ rule, device, isDwm = false, onSave, onClos
     if (isDwm && form.type === 'AlwaysOn' && !form.deviceIds?.length) return 'Select at least one device to keep on.';
     if (isDwm && form.type === 'Trigger'  && !form.triggerDeviceId)    return 'Select a trigger (source) device.';
     if (isDwm && form.type === 'Trigger'  && !form.actionDeviceIds?.length) return 'Select at least one action device.';
-    if (isDwm && form.type !== 'AlwaysOn' && form.type !== 'Trigger' && !form.deviceIds?.length) return 'Select at least one target device.';
+    if (isDwm && form.type === 'EnergyAlert' && !form.deviceIds?.length) return 'Select at least one Insight plug.';
+    if (isDwm && form.type === 'EnergyAlert' && (form.condition === 'power_above' || form.condition === 'power_below')
+        && !(Number(form.thresholdW) > 0)) return 'Enter a power threshold in watts.';
+    if (isDwm && form.type === 'EnergyAlert' && form.condition === 'on_for'
+        && !(Number(form.onForMinutes) > 0)) return 'Enter an on-time in minutes.';
+    if (isDwm && form.type !== 'AlwaysOn' && form.type !== 'Trigger' && form.type !== 'EnergyAlert' && !form.deviceIds?.length) return 'Select at least one target device.';
     const usesSun = form.startType === 'sunrise' || form.startType === 'sunset'
                  || form.endType   === 'sunrise' || form.endType   === 'sunset';
     if (usesSun && !location) {
@@ -409,6 +423,21 @@ export default function RuleEditor({ rule, device, isDwm = false, onSave, onClos
         name: form.name.trim(), type: 'Trigger', enabled: rule?.enabled ?? true,
         triggerDevice, triggerEvent: form.triggerEvent ?? 'any',
         action: form.triggerAction ?? 'on', actionDevices,
+      };
+      if (isEdit) await window.wemoAPI.updateDwmRule({ id: rule.id, updates: payload });
+      else        await window.wemoAPI.createDwmRule(payload);
+      return;
+    }
+
+    // ── EnergyAlert ───────────────────────────────────────────────────────
+    if (form.type === 'EnergyAlert') {
+      const targetDevices = (form.deviceIds ?? []).map(devById).filter(Boolean);
+      const payload = {
+        name: form.name.trim(), type: 'EnergyAlert', enabled: rule?.enabled ?? true, targetDevices,
+        condition: form.condition ?? 'power_above',
+        thresholdW: Number(form.thresholdW) || 0,
+        onForMinutes: Number(form.onForMinutes) || 0,
+        thenAction: form.thenAction ?? 'notify',
       };
       if (isEdit) await window.wemoAPI.updateDwmRule({ id: rule.id, updates: payload });
       else        await window.wemoAPI.createDwmRule(payload);
@@ -573,8 +602,8 @@ export default function RuleEditor({ rule, device, isDwm = false, onSave, onClos
         </div>
       )}
 
-      {/* Device picker — for Schedule / Countdown / Away / AlwaysOn */}
-      {(form.type === 'Schedule' || form.type === 'Countdown' || form.type === 'Away' || form.type === 'AlwaysOn') && (
+      {/* Device picker — for Schedule / Countdown / Away / AlwaysOn / EnergyAlert */}
+      {(form.type === 'Schedule' || form.type === 'Countdown' || form.type === 'Away' || form.type === 'AlwaysOn' || form.type === 'EnergyAlert') && (
         isDwm
           ? allRuleDevices.length > 0 && (
               <DevicePicker
@@ -607,6 +636,7 @@ export default function RuleEditor({ rule, device, isDwm = false, onSave, onClos
           {form.type === 'Schedule'  && <ScheduleEditor  form={form} onChange={setForm} sunTimes={sunTimes} />}
           {form.type === 'Countdown' && <CountdownEditor  form={form} onChange={setForm} />}
           {form.type === 'Away'      && <AwayModeEditor   form={form} onChange={setForm} sunTimes={sunTimes} />}
+          {form.type === 'EnergyAlert' && <EnergyAlertEditor form={form} onChange={setForm} />}
           {form.type === 'AlwaysOn'  && (
             <div className="notice notice-info" style={{ marginBottom: 0 }}>
               🔒 The scheduler polls this device every 10 seconds. If it's found OFF it will be turned back ON automatically. No schedule needed.
@@ -618,7 +648,7 @@ export default function RuleEditor({ rule, device, isDwm = false, onSave, onClos
             </div>
           )}
           {form.type !== 'Schedule' && form.type !== 'Countdown' && form.type !== 'Away'
-            && form.type !== 'AlwaysOn' && form.type !== 'Trigger' && (
+            && form.type !== 'AlwaysOn' && form.type !== 'Trigger' && form.type !== 'EnergyAlert' && (
             <div className="notice notice-warn">
               Unknown rule type: <strong>{form.type}</strong>. Select a type above to edit.
             </div>

@@ -20,6 +20,7 @@
 const path = require('path');
 const fs   = require('fs');
 const wemo = require('./wemo');
+const energyAlerts = require('./energy-alerts');
 const PATHS = require('./core/paths');
 
 // Shared data dir is OS-specific (see core/paths.js):
@@ -93,6 +94,7 @@ let dwmRules      = [];          // DWM rules from shared JSON file
 // Health monitor state
 let deviceHealth  = new Map();   // 'host:port' → true|false
 let triggerStates = new Map();   // 'host:port' → last boolean
+let energyAlertStates = new Map(); // 'host:port-ruleId' → last alerting boolean
 
 // ── Device list ───────────────────────────────────────────────────────────────
 
@@ -271,6 +273,7 @@ async function pollDeviceHealth() {
   const healthMap     = new Map(); // 'host:port' → { host, port, name }
   const alwaysOnSet   = new Set();
   const triggerSrcSet = new Set();
+  const energyAlertDevMap = new Map(); // key → [{rule, td}]
 
   const addDev = (td) => {
     if (!td?.host || !td?.port) return;
@@ -291,6 +294,10 @@ async function pollDeviceHealth() {
     for (const td of (rule.targetDevices ?? [])) {
       const k = addDev(td);
       if (k && rule.type === 'AlwaysOn') alwaysOnSet.add(k);
+      if (k && rule.type === 'EnergyAlert') {
+        if (!energyAlertDevMap.has(k)) energyAlertDevMap.set(k, []);
+        energyAlertDevMap.get(k).push({ rule, td });
+      }
     }
   }
 
@@ -324,6 +331,27 @@ async function pollDeviceHealth() {
         triggerStates.set(key, isOn);
         if (prevState !== undefined && prevState !== isOn) {
           await fireTriggerRules(key, isOn);
+        }
+      }
+
+      // EnergyAlert — read the Insight plug's power and fire on rising edge
+      if (energyAlertDevMap.has(key)) {
+        let reading = null;
+        try { reading = await wemo.getInsightParams(dev.host, dev.port); } catch { /* not an Insight */ }
+        if (reading) {
+          for (const { rule, td } of energyAlertDevMap.get(key)) {
+            const sk = `${key}-${rule.id}`;
+            const prev = energyAlertStates.get(sk) || false;
+            const res = energyAlerts.evaluate({ ...rule, targetName: td.name ?? dev.name }, reading, prev);
+            energyAlertStates.set(sk, res.alerting);
+            if (res.fire) {
+              log(`⚡ [energy-alert] ${res.message}`);
+              if (res.turnOff) {
+                try { await wemo.setBinaryState(dev.host, dev.port, false); log(`⚡ [energy-alert] "${rule.name}" turned ${dev.name} OFF ✓`); }
+                catch (e2) { log(`❌ [energy-alert] "${rule.name}" turn-OFF failed: ${e2.message}`); }
+              }
+            }
+          }
         }
       }
 
