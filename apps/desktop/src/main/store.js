@@ -11,6 +11,7 @@ const DEFAULTS = {
   deviceGroups: [],
   deviceOrder: [],
   disabledRules: {},
+  energySettings: {},
 };
 
 function storePath() {
@@ -113,6 +114,19 @@ function getDisabledRules()                       { return load().disabledRules 
 function setDisabledRule(key, ruleDevicesRows)    { const d = load(); if (!d.disabledRules) d.disabledRules = {}; d.disabledRules[key] = ruleDevicesRows; save(d); }
 function clearDisabledRule(key)                   { const d = load(); if (!d.disabledRules) return; delete d.disabledRules[key]; save(d); }
 
+// ── Insight energy settings (per device, keyed by UDN) ────────────────────
+// e.g. { costPerKwh: 0.17, currency: '$', thresholdW: 8 }
+function getEnergySettings(udn) {
+  return (load().energySettings ?? {})[udn] ?? null;
+}
+function setEnergySettings(udn, settings) {
+  const d = load();
+  if (!d.energySettings) d.energySettings = {};
+  d.energySettings[udn] = { ...(d.energySettings[udn] || {}), ...settings };
+  save(d);
+  return d.energySettings[udn];
+}
+
 // ── DWM Rules — local app database ─────────────────────────────────────────
 // Rules are stored entirely on disk (not on the Wemo device).
 // Schema per rule: { id, name, type, enabled, days[], startTime, endTime,
@@ -156,5 +170,6 @@ module.exports = {
   getTheme, setTheme,
   getDevices, saveDevices, getDeviceOrder, saveDeviceOrder, getDeviceGroups, saveDeviceGroups,
   getDisabledRules, setDisabledRule, clearDisabledRule,
+  getEnergySettings, setEnergySettings,
   getDwmRules, createDwmRule, updateDwmRule, deleteDwmRule,
 };

@@ -19,6 +19,15 @@ contextBridge.exposeInMainWorld('wemoAPI', {
   getHomekitInfo:     (args)         => invoke('get-homekit-info', args),
   getHomekitQR:       (args)         => invoke('get-homekit-qr', args),
 
+  // Insight energy monitoring
+  getInsightParams:   (args)         => invoke('get-insight-params', args),
+  recordEnergyReading:(args)         => invoke('record-energy-reading', args),
+  getEnergyHistory:   (args)         => invoke('get-energy-history', args),
+  getEnergyDaily:     (args)         => invoke('get-energy-daily', args),
+  clearEnergyHistory: (args)         => invoke('clear-energy-history', args),
+  getEnergySettings:  (args)         => invoke('get-energy-settings', args),
+  setEnergySettings:  (args)         => invoke('set-energy-settings', args),
+
   // Saved device management
   getSavedDevices:    ()             => invoke('get-saved-devices'),
   saveDevices:        (list)         => invoke('save-devices', list),

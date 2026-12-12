@@ -235,6 +235,58 @@ async function setBinaryState(host, port, on) {
 exports.setBinaryState = setBinaryState;
 
 // ---------------------------------------------------------------------------
+// Insight energy monitoring (Wemo Insight Smart Plug, F7C029)
+// ---------------------------------------------------------------------------
+
+const INSIGHT_SVC = 'urn:Belkin:service:insight:1';
+const INSIGHT_URL = '/upnp/control/insight1';
+
+// Parse the pipe-delimited InsightParams string into a structured reading.
+// Field layout (Belkin Insight):
+//   0 state        0=off, 1=on, 8=on(idle/standby)
+//   1 lastChange   epoch seconds of the last on/off change
+//   2 onFor        seconds on since the last state change
+//   3 onToday      seconds on today
+//   4 onTotal      seconds on in total (since last data reset)
+//   5 timePeriod   averaging window the device uses (seconds)
+//   6 <reserved>   (Wi-Fi signal on some firmwares; unused here)
+//   7 currentPower instantaneous draw, milliwatts
+//   8 todayEnergy  cumulative today, milliwatt-minutes
+//   9 totalEnergy  cumulative total, milliwatt-minutes
+//  10 threshold    on/standby power threshold, milliwatts
+// Energy conversion matches pywemo: kWh = mW·min / 6e7, so Wh = mW·min / 6e4.
+function parseInsightParams(raw) {
+  const p   = String(raw ?? '').trim().split('|');
+  const num = (i) => { const n = Number(p[i]); return Number.isFinite(n) ? n : null; };
+  const mwMinToWh = (v) => (v == null ? null : v / 60000);
+
+  const state      = num(0);
+  const currentMw  = num(7);
+  const thresholdMw = num(10);
+
+  return {
+    raw: String(raw ?? ''),
+    state,                                              // 0 | 1 | 8
+    isOn: state != null && state !== 0,
+    lastChange:  num(1),
+    onForSec:    num(2),
+    onTodaySec:  num(3),
+    onTotalSec:  num(4),
+    currentPowerW: currentMw  == null ? null : currentMw  / 1000,
+    thresholdW:    thresholdMw == null ? null : thresholdMw / 1000,
+    todayWh: mwMinToWh(num(8)),
+    totalWh: mwMinToWh(num(9)),
+  };
+}
+exports.parseInsightParams = parseInsightParams;
+
+async function getInsightParams(host, port) {
+  const res = await soapWithFallback(host, port, INSIGHT_URL, INSIGHT_SVC, 'GetInsightParams');
+  return parseInsightParams(res['InsightParams']);
+}
+exports.getInsightParams = getInsightParams;
+
+// ---------------------------------------------------------------------------
 // Device info & management
 // ---------------------------------------------------------------------------
 

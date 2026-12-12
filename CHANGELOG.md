@@ -4,6 +4,42 @@ All notable changes to Dibby Wemo Manager are documented here.
 
 ---
 
+## [2.1.0] — 2026-12-12
+
+### Add: Insight energy monitoring
+
+The desktop app now reads live power data from Wemo Insight Smart Plugs (F7C029) over the
+local `urn:Belkin:service:insight:1` service — no cloud required. An **Energy** card appears in
+a device's detail panel for Insight plugs, showing:
+
+- **Live power** (watts) with an On / Standby / Off state, refreshed every 15 seconds while the
+  panel is open.
+- **Energy today and total**, plus **on-time today and total**, read straight from the plug's own
+  counters. Energy is converted from the device's milliwatt-minute counters to Wh/kWh.
+- **Cost estimate** from a per-device price-per-kWh and currency symbol you enter.
+- A **power sparkline** of recently recorded readings, with the recorded history saved locally so
+  it survives restarts (best-effort — the chart has gaps for times the app was not watching).
+- A **live watts readout on the device card** itself (refreshed every 20s), so an Insight plug's
+  current draw is visible in the list without opening the detail panel.
+- **Energy history** — a 7-day bar chart plus rolling 7-day, this-month and this-year totals (with
+  cost), derived from a per-day rollup of the plug's energy-today counter. History is kept locally
+  and accrues whenever the app is open.
+
+New main-process pieces: `getInsightParams()` / `parseInsightParams()` in `wemo.js`, a throttled
+time-series store in `energy-store.js`, per-device energy settings in `store.js`, and the
+supporting IPC handlers and renderer `EnergyCard`. Non-Insight devices are unaffected.
+
+The energy conversion follows the established pywemo formula (kWh = mW·min / 6×10⁷); daily figures
+are a running max of the plug's own energy-today counter, so week/month/year totals are sums of
+those daily values and read low for any day the app was not open near that day's peak.
+
+### Affected packages
+
+All monorepo packages bumped to **2.1.0** in unified versioning. The feature itself ships in the
+desktop app; other surfaces change only their version number.
+
+---
+
 ## [2.0.41] — 2026-09-24
 
 ### Fix: countdown rules ignored their day-of-week selection

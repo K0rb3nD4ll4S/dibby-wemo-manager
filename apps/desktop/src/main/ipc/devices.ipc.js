@@ -1,8 +1,9 @@
 'use strict';
 
 const { ipcMain } = require('electron');
-const wemo  = require('../wemo');
-const store = require('../store');
+const wemo   = require('../wemo');
+const store  = require('../store');
+const energy = require('../energy-store');
 
 module.exports = function registerDeviceIpc() {
   ipcMain.handle('discover-devices', async (_e, opts = {}) => {
@@ -27,6 +28,29 @@ module.exports = function registerDeviceIpc() {
     const setupData = setup.status === 'fulfilled' ? setup.value : {};
     return { ...setupData, ...infoData };
   });
+
+  // ── Insight energy monitoring ──────────────────────────────────────────
+  ipcMain.handle('get-insight-params', async (_e, { host, port }) => {
+    return wemo.getInsightParams(host, port);
+  });
+
+  ipcMain.handle('record-energy-reading', (_e, { udn, w, todayWh, t }) => {
+    energy.record(udn, { w, todayWh, t });
+    return true;
+  });
+
+  ipcMain.handle('get-energy-history', (_e, { udn }) => energy.history(udn));
+
+  ipcMain.handle('get-energy-daily', (_e, { udn }) => energy.daily(udn));
+
+  ipcMain.handle('clear-energy-history', (_e, { udn }) => {
+    energy.clear(udn);
+    return true;
+  });
+
+  ipcMain.handle('get-energy-settings', (_e, { udn }) => store.getEnergySettings(udn));
+
+  ipcMain.handle('set-energy-settings', (_e, { udn, settings }) => store.setEnergySettings(udn, settings));
 
   ipcMain.handle('check-online', async (_e, { host, port }) => {
     try {

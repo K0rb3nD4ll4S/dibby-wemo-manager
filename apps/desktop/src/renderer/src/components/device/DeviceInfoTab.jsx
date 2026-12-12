@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import CopyField from '../shared/CopyField';
 import SignalMeter from './SignalMeter';
+import EnergyCard from './EnergyCard';
 import ConfirmDialog from '../shared/ConfirmDialog';
 import Modal from '../shared/Modal';
 import VoiceAliasManager from '../voice/VoiceAliasManager';
@@ -93,6 +94,9 @@ export default function DeviceInfoTab({ device }) {
   };
 
   const combined = { ...device, ...info };
+  const isInsight = /insight/i.test(combined.productModel || '')
+    || /insight/i.test(combined.modelName || '')
+    || /^uuid:insight/i.test(combined.udn || '');
 
   return (
     <div style={{ padding: '16px 20px', overflowY: 'auto', height: '100%' }}>
@@ -142,6 +146,9 @@ export default function DeviceInfoTab({ device }) {
           </span>
         </div>
       </div>
+
+      {/* Energy (Insight plugs only) */}
+      {isInsight && <EnergyCard device={combined} />}
 
       {/* Device Clock */}
       <div className="card" style={{ marginBottom: 12 }}>
