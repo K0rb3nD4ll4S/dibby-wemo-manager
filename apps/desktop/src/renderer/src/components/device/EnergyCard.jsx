@@ -220,12 +220,18 @@ export default function EnergyCard({ device }) {
       )}
 
       {/* Live reading */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '4px 0 14px' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '4px 0 2px' }}>
         <span style={{ fontSize: 40, fontWeight: 700, color: 'var(--accent)', lineHeight: 1 }}>
           {reading?.currentPowerW != null ? reading.currentPowerW.toFixed(1) : '—'}
         </span>
         <span style={{ fontSize: 16, color: 'var(--text2)' }}>W</span>
       </div>
+      {reading?.thresholdW != null && (
+        <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 14 }}>
+          Standby threshold: {reading.thresholdW} W{isStandby ? ' · currently below (standby)' : ''}
+        </div>
+      )}
+      {reading?.thresholdW == null && <div style={{ marginBottom: 14 }} />}
 
       {/* Sparkline */}
       <div style={{ marginBottom: 14 }}>

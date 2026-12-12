@@ -20,6 +20,17 @@ unit-tested `energy-alerts.js` used by both the in-process scheduler and the sta
 the two never drift. Alerts surface as in-app notifications when the app/scheduler is running and are
 always written to the scheduler log.
 
+### Add: Standby threshold readout
+
+The Insight Energy card now shows the plug's own on/standby **power threshold**, and marks the
+live reading as standby when it's below it.
+
+### Add: Backup & restore
+
+Settings → **Backup & Restore** exports your devices, groups, device order, DWM rules, energy
+settings and location to a JSON file, and imports one back. Import **merges** by default (devices
+by UDN, rules by id) rather than overwriting.
+
 ---
 
 ## [2.1.0] — 2026-12-12

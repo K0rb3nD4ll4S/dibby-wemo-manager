@@ -127,6 +127,67 @@ function setEnergySettings(udn, settings) {
   return d.energySettings[udn];
 }
 
+// ── Backup / export-import ────────────────────────────────────────────────
+const BACKUP_TYPE = 'dibby-wemo-backup';
+
+function exportAll() {
+  const d = load();
+  return {
+    _type: BACKUP_TYPE,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      devices:        d.devices        ?? [],
+      deviceGroups:   d.deviceGroups   ?? [],
+      deviceOrder:    d.deviceOrder    ?? [],
+      dwmRules:       d.dwmRules        ?? [],
+      energySettings: d.energySettings ?? {},
+      disabledRules:  d.disabledRules  ?? {},
+      location:       d.location       ?? null,
+      theme:          d.theme          ?? 'dark',
+    },
+  };
+}
+
+// Import a backup. merge=true (default) unions devices (by udn) and DWM rules
+// (by id) with what's already here; merge=false replaces wholesale.
+function importConfig(payload, { merge = true } = {}) {
+  if (!payload || payload._type !== BACKUP_TYPE || !payload.data) {
+    throw new Error('Not a valid Dibby Wemo backup file');
+  }
+  const d  = load();
+  const inc = payload.data;
+
+  if (merge) {
+    const byUdn = new Map((d.devices ?? []).map((x) => [x.udn, x]));
+    for (const dev of inc.devices ?? []) if (dev.udn) byUdn.set(dev.udn, { ...(byUdn.get(dev.udn) || {}), ...dev });
+    d.devices = [...byUdn.values()];
+
+    const byId = new Map((d.dwmRules ?? []).map((x) => [x.id, x]));
+    for (const r of inc.dwmRules ?? []) if (r.id) byId.set(r.id, { ...(byId.get(r.id) || {}), ...r });
+    d.dwmRules = [...byId.values()];
+
+    if (inc.deviceGroups?.length) d.deviceGroups = inc.deviceGroups;
+    if (inc.deviceOrder?.length)  d.deviceOrder  = inc.deviceOrder;
+    d.energySettings = { ...(d.energySettings || {}), ...(inc.energySettings || {}) };
+    d.disabledRules  = { ...(d.disabledRules  || {}), ...(inc.disabledRules  || {}) };
+    if (inc.location) d.location = inc.location;
+    if (inc.theme)    d.theme    = inc.theme;
+  } else {
+    d.devices        = inc.devices        ?? [];
+    d.deviceGroups   = inc.deviceGroups   ?? [];
+    d.deviceOrder    = inc.deviceOrder    ?? [];
+    d.dwmRules       = inc.dwmRules        ?? [];
+    d.energySettings = inc.energySettings ?? {};
+    d.disabledRules  = inc.disabledRules  ?? {};
+    d.location       = inc.location       ?? null;
+    d.theme          = inc.theme          ?? 'dark';
+  }
+
+  save(d);
+  return { devices: (d.devices || []).length, dwmRules: (d.dwmRules || []).length, merged: merge };
+}
+
 // ── DWM Rules — local app database ─────────────────────────────────────────
 // Rules are stored entirely on disk (not on the Wemo device).
 // Schema per rule: { id, name, type, enabled, days[], startTime, endTime,
@@ -171,5 +232,6 @@ module.exports = {
   getDevices, saveDevices, getDeviceOrder, saveDeviceOrder, getDeviceGroups, saveDeviceGroups,
   getDisabledRules, setDisabledRule, clearDisabledRule,
   getEnergySettings, setEnergySettings,
+  exportAll, importConfig,
   getDwmRules, createDwmRule, updateDwmRule, deleteDwmRule,
 };

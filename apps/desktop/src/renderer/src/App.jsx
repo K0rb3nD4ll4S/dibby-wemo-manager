@@ -45,6 +45,36 @@ function SettingsPanel({ onClose }) {
     setSaveMsg('Location cleared.');
   };
 
+  const doExport = async () => {
+    try {
+      const snap = await window.wemoAPI.exportConfig();
+      const date = new Date().toISOString().slice(0, 10);
+      const res = await window.wemoAPI.showSaveDialog({
+        title: 'Export Dibby backup',
+        defaultPath: `dibby-wemo-backup-${date}.json`,
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      });
+      if (res.canceled || !res.filePath) return;
+      await window.wemoAPI.writeFile({ filePath: res.filePath, content: JSON.stringify(snap, null, 2) });
+      addToast('Backup exported', 'success');
+    } catch (e) { addToast(`Export failed: ${e.message}`, 'error'); }
+  };
+
+  const doImport = async () => {
+    try {
+      const res = await window.wemoAPI.showOpenDialog({
+        title: 'Import Dibby backup',
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+        properties: ['openFile'],
+      });
+      if (res.canceled || !res.filePaths?.length) return;
+      const content = await window.wemoAPI.readFile({ filePath: res.filePaths[0] });
+      const payload = JSON.parse(content);
+      const summary = await window.wemoAPI.importConfig({ payload, merge: true });
+      addToast(`Imported ${summary.devices} device(s) and ${summary.dwmRules} rule(s)`, 'success');
+    } catch (e) { addToast(`Import failed: ${e.message}`, 'error'); }
+  };
+
   return (
     <Modal title="Settings" onClose={onClose}>
       {/* Theme */}
@@ -110,6 +140,19 @@ function SettingsPanel({ onClose }) {
         {saveMsg && <div style={{ fontSize: 12, color: 'var(--accent)', marginTop: 6 }}>{saveMsg}</div>}
         <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6 }}>
           Location is used to populate Sunrise/Sunset data on the device. The device calculates sun times independently once the location is set.
+        </div>
+      </div>
+
+      {/* Backup & Restore */}
+      <div className="form-group" style={{ marginTop: 16 }}>
+        <label>Backup &amp; Restore</label>
+        <p style={{ fontSize: 12, color: 'var(--text2)', margin: '2px 0 8px' }}>
+          Save your devices, groups, DWM rules and energy settings to a file, or restore from one.
+          Import merges into what you already have.
+        </p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-secondary btn-sm" onClick={doExport}>⬇ Export backup…</button>
+          <button className="btn btn-secondary btn-sm" onClick={doImport}>⬆ Import backup…</button>
         </div>
       </div>
 

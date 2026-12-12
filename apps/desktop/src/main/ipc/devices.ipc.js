@@ -50,6 +50,10 @@ module.exports = function registerDeviceIpc() {
 
   ipcMain.handle('get-energy-settings', (_e, { udn }) => store.getEnergySettings(udn));
 
+  // ── Backup / export-import ─────────────────────────────────────────────
+  ipcMain.handle('export-config', () => store.exportAll());
+  ipcMain.handle('import-config', (_e, { payload, merge }) => store.importConfig(payload, { merge }));
+
   ipcMain.handle('set-energy-settings', (_e, { udn, settings }) => store.setEnergySettings(udn, settings));
 
   ipcMain.handle('check-online', async (_e, { host, port }) => {

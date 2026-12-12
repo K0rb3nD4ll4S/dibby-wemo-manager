@@ -28,6 +28,10 @@ contextBridge.exposeInMainWorld('wemoAPI', {
   getEnergySettings:  (args)         => invoke('get-energy-settings', args),
   setEnergySettings:  (args)         => invoke('set-energy-settings', args),
 
+  // Backup / restore
+  exportConfig:       ()             => invoke('export-config'),
+  importConfig:       (args)         => invoke('import-config', args),
+
   // Saved device management
   getSavedDevices:    ()             => invoke('get-saved-devices'),
   saveDevices:        (list)         => invoke('save-devices', list),
