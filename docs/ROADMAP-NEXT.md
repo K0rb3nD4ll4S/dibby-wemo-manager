@@ -52,7 +52,13 @@ pass; add parity tests asserting desktop and plugin produce identical SOAP bodie
 `grep` shows one `soapRequest`, not two. **Effort: M. Risk: medium** (touches the plugin's hot path —
 do it behind the existing plugin test/CI, release the plugin only after a real Homebridge smoke test).
 
-### F2 · UPnP eventing subsystem  _(enabler for #4, #5; upgrades everything)_
+> **Revised after studying Wemo Ops Center** ([RESEARCH-wemo-ops-center.md](RESEARCH-wemo-ops-center.md)):
+> that mature peer **polls with a state cache and ships no UPnP eventing at all.** So **F2 is demoted
+> from a foundation to an optional differentiator** — a smarter consolidated poll is enough for instant-
+> feeling state (#4), and eventing is only genuinely required for **#5 long-press**. Build it last, with
+> hardware, not up front. The headings below keep F2's description for when/if #5 is tackled.
+
+### F2 · UPnP eventing subsystem  _(now: optional; only truly needed for #5 long-press)_
 
 **What:** a GENA client — `SUBSCRIBE` to a device's `basicevent1` (and `insight1`) event URL, host a
 local HTTP callback that receives `NOTIFY` posts, parse the pushed `BinaryState`/`InsightParams`,
@@ -122,16 +128,28 @@ Without it, the items below can be written but not honestly called "done and tes
 - **#11 tray quick-toggles** — a tray menu listing devices/groups with on/off. Electron main-process
   (`Tray`/`Menu`); reuses existing set-state. _Caveat:_ GUI behavior can't be unit-tested — verify by
   running the app. **S–M.**
-- **#12 mobile PWA** — upgrade what `web-server.js` serves into an installable, offline-tolerant PWA
-  (manifest + service worker + responsive view). _Success:_ phone on the LAN installs it and toggles a
-  device; loads (cached shell) with the server briefly down. **M.** Larger, but no new protocol.
+- **NEW · Discovery upgrade** (from the research) — SSDP first, then an active sweep of auto-detected +
+  user-saved subnets (CIDR), skipping virtual adapters, with fast non-Wemo-port rejection. Finds devices
+  on VLANs / where multicast is filtered, and softens the need for manual-IP-add. _Success:_ a device on
+  a different subnet is found without typing its IP. **S–M, no hardware beyond a second subnet.**
+- **#12 mobile PWA** — _reframed after the research:_ first make `web-server.js` the **canonical,
+  documented device API** (the peer serves desktop + phone + HA + scripts from one :5050 API), then wrap
+  a thin installable PWA around it. Adopt their **offline method**: poll every ~2 s; when the server is
+  unreachable show last-seen state + staleness banner, grey out controls and **never queue toggles**
+  (safety), but **queue setting/schedule edits** and replay in order on reconnect. _Success:_ phone on
+  the LAN installs it and toggles a device; config edits made offline sync on reconnect; no actuation
+  replays. **M.**
 
 ### Wave 3 — needs a foundation and/or hardware
 
 - **#6 Restart (power-cycle) rule** — _needs F3._ New DWM rule: at scheduled time, OFF → wait N s → ON.
   Add once to the shared builder. _Test:_ unit-test the fire plan (two timed actions); verify live with
   any switch. **S once F3 exists.**
-- **#4 UPnP push state** — _is F2._ Ships when F2 is proven on hardware.
+- **NEW · "Copy firmware rule → service rule"** (from the research) — convert an on-device rule to a
+  DWM rule run by Dibby's scheduler. Small, and it's the **clean fix for the Dimmer V2 (WDS060) no-
+  firmware-rules limitation**: run its schedule on the service instead. _Needs F3._ **S.**
+- **#4 UPnP push state** — _optional; see the F2 note._ A smarter consolidated poll (the peer's approach)
+  likely satisfies this without eventing; reach for F2 only if poll-based state proves not live enough.
 - **#5 long-press actions** — _needs F2 + a physical switch._ Wemo switches emit a long-press event via
   eventing; map it to an action. Can't start before F2. **M after F2.**
 - **#13 dimmer brightness** — _needs a WDS060 dimmer._ Add `SetBinaryState` brightness / `GetBinaryState`
@@ -179,7 +197,8 @@ than shipping unverified control code.
 2. **MCP server home:** its own repo (like the sibling project) or a package in this monorepo? Affects
    how F1 is published.
 3. **MCP scope:** control-only, or also expose rules CRUD and energy history as tools?
-4. **Eventing default:** ship #4 off-by-default behind a setting until proven on multiple networks
-   (recommended), or on-by-default once it works here?
-5. **PWA auth:** the web server binds `0.0.0.0` — before #12 widens its use, does it need a
-   PIN/token? (Worth deciding regardless, as a hardening item.)
+4. ~~**Eventing default**~~ — _resolved by the research:_ the peer ships no eventing and polls with a
+   cache. Plan to do the same; revisit eventing only for #5 long-press. No decision needed now.
+5. ~~**PWA auth**~~ — _resolved by the research:_ the peer runs the LAN API with **no auth** and documents
+   "home network only, reach it via VPN, don't port-forward." Adopt the same posture (document it; treat
+   an optional token as later hardening). Confirm you're comfortable with trusted-LAN-only for #12.
