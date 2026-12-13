@@ -21,6 +21,16 @@ real `EndTime`. The firmware accepts that shape but does not run it — exactly 
 Ops hit the identical wall: their v5.6.0 wrote an interval layout that a Wemo Mini stored but never
 fired; v5.6.1 switched to the layout below and it ran.)
 
+**Independent corroboration (web).** pywemo PR #1021's own description: _"Every on or off moment is its
+own 'Simple Switch' rule. **A 'Time Interval' rule with a duration turned the plug on and off again
+within a second.**"_ So on some firmware the Time-Interval layout isn't merely ignored — the duration
+makes the plug flip on→off within a second (a second, distinct wrong behavior). pywemo **issue #1025** is
+a third party hitting this independently: a "Time Interval" rule, XML-escaped CDATA, `processDb` toggled,
+multiple versions — `StoreRules` still failed on a **WSP080 RTOS 4.00.x** plug (`Store rules fail!`),
+re-confirming both that Time-Interval is the wrong path and that RTOS plugs refuse `StoreRules` outright
+(our known limitation). Belkin's own support article lists the Wemo app's schedule actions separately as
+*on*, *off*, and *on until time* — consistent with per-action rules.
+
 ## The runnable layout (authoritative)
 
 A schedule is **one `"Simple Switch"` rule per action** (an ON rule and/or an OFF rule — never one rule
