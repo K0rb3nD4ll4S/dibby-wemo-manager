@@ -4,7 +4,7 @@ All notable changes to Dibby Wemo Manager are documented here.
 
 ---
 
-## [Unreleased]
+## [2.2.0] — 2026-12-12
 
 ### Add: Energy usage alerts (Insight)
 
@@ -34,6 +34,8 @@ by UDN, rules by id) rather than overwriting.
 ### Add: All Off
 
 A one-tap **All Off** button in the sidebar turns every device off at once.
+
+Affects the desktop app; all packages carried to 2.2.0 for unified versioning.
 
 ---
 

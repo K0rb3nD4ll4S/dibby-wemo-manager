@@ -1,9 +1,9 @@
 {
   "name": "dibby-wemo-manager",
   "productName": "Dibby Wemo Manager",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
-  "description": "Belkin Wemo device manager \u00e2\u20ac\u201c local control, no cloud required",
+  "description": "Belkin Wemo device manager â€“ local control, no cloud required",
   "author": "SRS IT",
   "homepage": "https://github.com/K0rb3nD4ll4S/dibby-wemo-manager",
   "main": "out/main/index.js",
@@ -127,7 +127,7 @@
       ],
       "icon": "resources/icon.png",
       "category": "Utility",
-      "synopsis": "Belkin Wemo device manager \u00e2\u20ac\u201d local control, no cloud required",
+      "synopsis": "Belkin Wemo device manager â€” local control, no cloud required",
       "description": "Control Belkin Wemo smart switches and plugs. Set schedules, countdowns and away mode. No Belkin account or internet required.",
       "maintainer": "SRS IT",
       "extraResources": [
