@@ -2,6 +2,10 @@
 
 _Compiled 2026-12-12. A competitive feature survey mapped to this codebase, with effort/value and the files each item touches. This is a planning document, not a commitment._
 
+> **Status (as of v2.2.0).** Shipped: **#1 Insight energy** (live watts, history, cost — v2.1.0) and **#7 energy alerts**, **#8 standby threshold**, **#9 backup/restore**, **#10 All Off** (v2.2.0).
+> Already present, no work needed: **#3** (DWM rules = run-here, firmware rules = on-device; both editable), **sunrise/sunset offsets** (ScheduleEditor), **#6 Auto-off** (Countdown `on_to_off`), **#6 Motion** (existing Trigger rule), **#14 manual add-by-IP** (sidebar "+").
+> The execution plan for everything remaining — prerequisites, approach, how to test, success criteria — is in **[ROADMAP-NEXT.md](ROADMAP-NEXT.md)**.
+
 ## Context
 
 Belkin ended Wemo cloud services and app support on **2026-01-31**. The entire "keep inert Wemo hardware alive on the LAN" category is now community-driven. Dibby's niche — a local-first desktop manager with an always-on scheduler service, HomeKit bridge, MQTT bridge, Node-RED node and a Homebridge plugin — is already one of the most complete offerings. This roadmap is about widening that lead.
